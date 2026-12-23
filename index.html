@@ -34,8 +34,8 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
 nav{display:flex;gap:4px;flex-wrap:wrap}
 nav button{background:none;color:var(--suave);padding:8px 14px}
 nav button[aria-current=page]{background:var(--limao);color:var(--texto);font-weight:500}
-@media(max-width:780px){.painel{margin:0;border-radius:0;padding:16px 14px 110px;min-height:100vh}
-nav{position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#fff;border:1px solid var(--linha);border-radius:24px;padding:6px;flex-wrap:nowrap;justify-content:space-between;gap:0;margin-bottom:env(safe-area-inset-bottom)}
+@media(max-width:780px){.painel{margin:0;border-radius:0;padding:16px 14px 110px;min-height:100vh;padding-bottom:140px}
+nav{position:fixed;left:8px;right:8px;bottom:8px;z-index:9;background:#fff;border:1px solid var(--linha);border-radius:24px;padding:6px;display:grid;grid-template-columns:repeat(4,1fr);gap:2px;margin-bottom:env(safe-area-inset-bottom)}
 nav button{padding:8px 6px;font-size:.72rem;line-height:1.2}}
 </style>
 <div class="painel">
@@ -91,6 +91,8 @@ div.tile .botoes{display:flex;gap:6px}div.tile button{padding:4px 13px}
 svg.graf{width:100%;max-width:760px;margin:auto!important;height:auto;display:block}svg.graf text{font:12px Outfit,sans-serif;fill:var(--suave)}
 .rosca{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.rosca svg{width:150px;height:150px;flex:none}.rosca>div{flex:1;min-width:170px}
 .filtros{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.filtros button{padding:6px 14px;font-size:.9rem}.filtros button[aria-pressed=true]{background:var(--texto);color:#fff}
+.barra{height:12px;background:var(--linha);border-radius:9px;overflow:hidden}.barra i{display:block;height:100%;background:var(--rosa)}
+.estrelas button{background:none;color:#c9bcc3;padding:2px 3px;font-size:1.5rem;line-height:1}.estrelas button.on{color:var(--rosa)}
 .galeria{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
 .item{border-radius:24px;overflow:hidden;border:1px solid var(--linha);background:#fff;display:flex;flex-direction:column}
 .capa{height:150px;width:100%;object-fit:cover;display:block}
@@ -108,7 +110,8 @@ const HUMORES=['leve','bem','cansada','ansiosa','triste','orgulhosa'];
 const SIT=['ideia','quero fazer','fazendo','feita'];
 const FRASES=['você não precisa dar conta de tudo hoje. um passo já conta.','vá no seu ritmo. ele também leva você longe.','o que você fez até aqui já merece carinho.','descansar faz parte do plano.','comece pequeno. pequeno também é começo.','seja para você a amiga que você é para os outros.','hoje é um bom dia para ser gentil consigo.'];
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const vazio=()=>({v:2,dias:{},metaAgua:8,metaTreino:5,metaCardio:3,metas:'',pesos:[],todosGerais:[],eventos:[],pecas:[],materiais:[],tarefas:[],lanc:[],poupanca:[],viagens:[],viagem:{destino:'',data:'',todos:[],orc:[]},apto:{meta:0,meses:{},atual:'',itens:[{id:'a',t:'lugar silencioso'},{id:'b',t:'vaga de garagem'}]},visao:''});
+const vazio=()=>({v:2,dias:{},metaAgua:2,aguaL:true,metaLivros:20,metaTreino:5,metaCardio:3,metas:'',pesos:[],todosGerais:[],eventos:[],livros:[],pecas:[],materiais:[],tarefas:[],lanc:[],poupanca:[],viagens:[],viagem:{destino:'',data:'',todos:[],orc:[]},apto:{meta:0,meses:{},atual:'',itens:[{id:'a',t:'lugar silencioso'},{id:'b',t:'vaga de garagem'}]},visao:''});
+const lt=n=>Number(n||0).toLocaleString('pt-BR');
 const pad=n=>String(n).padStart(2,'0');
 const iso=(d=new Date())=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const hoje=iso();
@@ -122,6 +125,7 @@ function juntar(d){
   const x=r.viagens.slice().sort((a,b)=>(a.ini||'9').localeCompare(b.ini||'9')).find(a=>!a.ini||a.ini>=hoje);
   if(x)r.viagem={destino:x.destino,data:x.ini||'',todos:['transporte','hospedagem','documentos','roteiro','mala'].map((t,i)=>({id:uid()+i,t,ok:!!(x.log||[])[i]})),orc:x.orc?[{id:uid(),t:'estimativa',v:x.orc,pago:false}]:[]};
  }
+ if(!d.aguaL){r.metaAgua=(d.metaAgua||8)*.25;Object.values(r.dias).forEach(x=>{if(x.agua)x.agua*=.25});r.aguaL=true}
  return r}
 let S=vazio(), semMemoria=false;
 try{const d=JSON.parse(localStorage.getItem(KEY));if(d)S=juntar(d)}catch(e){semMemoria=true}
@@ -134,7 +138,7 @@ const din=n=>dinT(n).replace('R$','<span class="rs">R$</span>');
 function lerValor(t){t=String(t).replace(/[^\d,.-]/g,'');if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');else if(/^-?\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'');return Number(t)||0}
 let aba='inicio',diaSel=hoje,mesCal=hoje.slice(0,7),mesDin=hoje<'2027'?'2027-01':hoje.slice(0,7),recado='',armado='',editando='',fSit='todas',fCat='todas',agDia=hoje,agMes=hoje.slice(0,7);
 function aviso(t){recado=t;const a=$('#aviso');if(a)a.textContent=t}
-const ABAS=[['inicio','início'],['cuidado','autocuidado'],['hobbies','hobbies'],['dinheiro','dinheiro'],['viagens','viagens'],['apto','projeto apto']];
+const ABAS=[['inicio','início'],['cuidado','autocuidado'],['hobbies','hobbies'],['livros','livros'],['dinheiro','dinheiro'],['viagens','viagens'],['apto','projeto apto']];
 const reg=d=>S.dias[d]||{};
 const METAS=[['prot','alimentação e proteína'],['treino','treino'],['cardio','cardio'],['sono','sono'],['agua','água']];
 const feito=(d,k)=>k==='agua'?(reg(d).agua||0)>=S.metaAgua:!!reg(d)[k];
@@ -149,7 +153,7 @@ function cara(h){
 const ICO={prot:'<path d="M4 11h16a8 8 0 0 1-16 0zM9 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4M8 21h8"/>',treino:'<path d="M7 7v10M17 7v10M3 10v4M21 10v4M7 12h10"/>',cardio:'<path d="M12 20S3 15 3 8.500a4.500 4.500 0 0 1 9-1 4.500 4.500 0 0 1 9 1C21 15 12 20 12 20zM6 12h3l2-3 2 6 2-3h3"/>',sono:'<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z"/>',agua:'<path d="M12 3s7 7.500 7 12a7 7 0 0 1-14 0c0-4.500 7-12 7-12z"/>'};
 const ico=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ICO[k]}</svg>`;
 function tiles(d){const a=reg(d).agua||0;return `<div class="tiles">${METAS.map(([k,n],i)=>{const on=feito(d,k);
- if(k==='agua')return `<div class="tile t${i} ${on?'on':''}">${ico(k)}<b>${n}<br><small>${a} de ${S.metaAgua} copos</small></b><span class="botoes"><button class="leve" data-a="agua" data-v="-1" aria-label="tirar um copo">−</button><button data-a="agua" data-v="1" aria-label="somar um copo">+</button></span></div>`;
+ if(k==='agua')return `<div class="tile t${i} ${on?'on':''}">${ico(k)}<b>${n}<br><small>${lt(a)} de ${lt(S.metaAgua)} litros</small></b><span class="botoes"><button class="leve" data-a="agua" data-v="-1" aria-label="tirar 250 ml">−</button><button data-a="agua" data-v="1" aria-label="somar 250 ml">+</button></span><span class="sub">cada toque: 250 ml</span></div>`;
  return `<button class="tile t${i} ${on?'on':''}" id="t-${k}" data-a="meta" data-v="${k}" aria-pressed="${on}">${ico(k)}<b>${n}</b><span class="pilula">${on?'feito ✓':'marcar'}</span></button>`}).join('')}</div>`}
 const del=(l,id)=>`<button class="x" data-a="del" data-l="${l}" data-v="${id}" aria-label="apagar">${armado===id?'apagar mesmo?':'✕'}</button>`;
 const vz=t=>`<p class="sub">${t}</p>`;
@@ -181,6 +185,7 @@ inicio(){
  <section class="c m azul">${cab('próximo destino','viagens')}<p class="num">${v.destino?esc(v.destino):'para onde vamos?'}</p>${vz((v.data?br(v.data)+', ':'')+quando(v.data))}${seg('to-dos',ok,v.todos.length||0)}${vz('pago '+din(pago)+' de '+din(tot))}</section>
  <section class="c p rosa">${cab('hobbies','hobbies')}<p class="num">${S.pecas.length}</p>${vz(S.pecas.length===1?'ideia ou peça guardada':'ideias e peças guardadas')}${SIT.map(x=>`<div class="linha"><span>${x}</span><b>${S.pecas.filter(p=>p.s===x).length}</b></div>`).join('')}</section>
  <section class="c p">${cab('projeto apto','apto')}<div class="rosca">${anel([[pct(),'#F2619C','guardado']],100,Math.round(pct())+'%','progresso da reserva')}</div><p class="num">${din(aptoTotal())}</p>${vz(S.apto.meta?'de '+din(S.apto.meta):'defina sua meta na aba do projeto')}</section>
+ <section class="c">${cab('meta de leitura','livros')}${metaLeitura()}${vz(S.livros.filter(x=>x.s==='lendo').map(x=>'lendo: '+esc(x.t)).join(', ')||'nenhum livro aberto agora.')}${vz(S.livros.filter(x=>x.s==='lido').length+' lidos, '+S.livros.filter(x=>x.s==='quero ler').length+' na fila')}</section>
  <section class="c p lilas">${cab('meu vision board')}${S.visao.startsWith('data:image/')?`<img id="vb" src="${esc(S.visao)}" alt="meu vision board">`:vz('coloque aqui a imagem que inspira o seu ano.')}${arq('visao',S.visao?'trocar imagem':'escolher imagem','image/*')}</section>
  <section class="c">${cab('cópia de segurança')}${vz('seus dados ficam neste navegador. baixe um backup de vez em quando.')}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button data-a="backup">baixar backup</button>${arq('restaurar','restaurar backup','.json,application/json')}</div></section></div>`},
 cuidado(){
@@ -191,7 +196,7 @@ cuidado(){
  const P=S.pesos.slice().sort((x,y)=>x.data.localeCompare(y.data));
  return `<div class="topo"><h1>autocuidado</h1><p>cuidar de você não precisa ser perfeito.</p></div><div class="grade">
  <section class="c"><div class="cab"><h2>${diaSel===hoje?'hoje':br(diaSel)}</h2>${diaSel!==hoje?`<button class="ir" data-a="dia" data-v="${hoje}">voltar para hoje</button>`:''}</div>${tiles(diaSel)}
- <details id="ajustes"><summary>ajustar minhas metas</summary><div class="form">${[['metaTreino','treinos por semana',7],['metaCardio','cardios por semana',7],['metaAgua','copos de água por dia',20]].map(([k,t,x])=>`<label class="campo">${t}<input type="number" min="1" max="${x}" id="${k}" data-meta="${k}" value="${S[k]}"></label>`).join('')}</div><label class="campo" style="margin-top:8px">o que cada meta significa para mim<textarea id="metas" data-s="metas">${esc(S.metas)}</textarea></label></details></section>
+ <details id="ajustes"><summary>ajustar minhas metas</summary><div class="form">${[['metaTreino','treinos por semana',7],['metaCardio','cardios por semana',7],['metaAgua','litros de água por dia',6]].map(([k,t,x])=>`<label class="campo">${t}<input type="number" min="${k==='metaAgua'?.25:1}" step="${k==='metaAgua'?.25:1}" max="${x}" id="${k}" data-meta="${k}" value="${S[k]}"></label>`).join('')}</div><label class="campo" style="margin-top:8px">o que cada meta significa para mim<textarea id="metas" data-s="metas">${esc(S.metas)}</textarea></label></details></section>
  <section class="c rosa">${cab('como estou me sentindo')}<div class="humores">${HUMORES.map(h=>`<button data-a="humor" data-v="${h}" aria-pressed="${reg(diaSel).humor===h}">${cara(h)}${h}</button>`).join('')}</div><label class="campo">o que eu diria com carinho para mim hoje?<textarea id="nota" data-dia="nota">${esc(reg(diaSel).nota)}</textarea></label></section>
  <section class="c m"><div class="cab"><button class="leve" data-a="mes" data-v="-1" aria-label="mês anterior">‹</button><h2>${nomeMes(mesCal)}</h2><button class="leve" data-a="mes" data-v="1" aria-label="próximo mês">›</button></div><div class="mes">${g}</div><div class="legenda">${[1,2,3,4,5].map(i=>`<span><i class="n${i}"></i>${i} de 5</span>`).join('')}</div></section>
  <section class="c m"><h2>meu ano de ${a}</h2>${vz(total+(total===1?' dia completo':' dias completos'))}<div class="ano">${ano}</div></section>
@@ -205,6 +210,12 @@ hobbies(){
  <section class="c rosa">${cab(editando?'editar':'guardar uma peça ou ideia')}<form class="form" data-f="pecas"><input id="h-t" name="t" placeholder="nome" value="${esc(e.t)}" required><input id="h-c" name="cat" list="cats" placeholder="categoria (ex.: cerâmica fria)" value="${esc(e.cat)}"><datalist id="cats">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist><select id="h-s" name="s" aria-label="situação">${SIT.map(x=>`<option ${x===e.s?'selected':''}>${x}</option>`).join('')}</select><input id="h-m" name="mat" placeholder="materiais que vai usar" value="${esc(e.mat)}"><input id="h-l" name="link" type="url" placeholder="link de inspiração" value="${esc(e.link)}"><input id="h-n" name="nota" placeholder="anotações" value="${esc(e.nota)}">${arq('h-f','foto (opcional)','image/*')}<button>${editando?'salvar mudanças':'guardar'}</button>${editando?'<button type="button" class="leve" data-a="cancelar">cancelar</button>':''}</form><p class="sub" id="foto-nome"></p></section>
  <section class="c">${chips('fsit',fSit,['todas',...SIT])}${chips('fcat',fCat,['todas',...cats])}<div class="galeria">${lista.map((p,i)=>`<article class="item">${p.foto&&p.foto.startsWith('data:image/')?`<img class="capa" src="${esc(p.foto)}" alt="${esc(p.t)}">`:`<div class="capa" style="background:${cores[i%4]}"></div>`}<div><h3>${esc(p.t)}</h3><span class="sub">${esc(p.cat||'sem categoria')}</span>${p.mat?`<span class="sub">materiais: ${esc(p.mat)}</span>`:''}${p.nota?`<span>${esc(p.nota)}</span>`:''}${/^https:\/\//.test(p.link||'')?`<a href="${esc(p.link)}" target="_blank" rel="noopener">ver inspiração</a>`:''}<select id="s-${p.id}" data-status="${p.id}" aria-label="situação">${SIT.map(x=>`<option ${x===p.s?'selected':''}>${x}</option>`).join('')}</select><div><button class="leve" data-a="editar" data-v="${p.id}">editar</button>${del('pecas',p.id)}</div></div></article>`).join('')||vz('nada por aqui ainda. guarde a primeira ideia.')}</div></section>
  <section class="c azul">${cab('meus materiais')}${vz('marque o que você já tem em casa.')}${S.materiais.map(x=>`<div class="linha"><input type="checkbox" id="m-${x.id}" data-mat="${x.id}" ${x.ok?'checked':''} aria-label="${esc(x.t)}"><span>${esc(x.t)}</span>${del('materiais',x.id)}</div>`).join('')}<form class="form" data-f="materiais"><input id="ma-t" name="t" placeholder="novo material" required><button>adicionar</button></form></section></div>`},
+livros(){
+ const grupo=(sit,titulo,cor,nada)=>{const l=S.livros.filter(x=>x.s===sit);return `<section class="c p ${cor}">${cab(titulo+' ('+l.length+')')}${l.map(x=>`<div class="linha"><span><b>${esc(x.t)}</b>${x.autor?`<br><small class="sub">${esc(x.autor)}</small>`:''}${sit==='lido'?`<span class="estrelas" style="display:block" role="group" aria-label="nota">${[1,2,3,4,5].map(n=>`<button class="${n<=(x.estrelas||0)?'on':''}" id="st-${x.id}-${n}" data-a="estrela" data-v="${x.id}:${n}" aria-label="${n} de 5 estrelas" aria-pressed="${x.estrelas===n}">★</button>`).join('')}</span>`:''}<select id="lv-${x.id}" data-livro="${x.id}" aria-label="situação" style="margin-top:6px">${['quero ler','lendo','lido'].map(o=>`<option ${o===x.s?'selected':''}>${o}</option>`).join('')}</select></span>${del('livros',x.id)}</div>`).join('')||vz(nada)}</section>`};
+ return `<div class="topo"><h1>livros</h1><p>sem pressa. uma página já é leitura.</p></div><div class="grade">
+ <section class="c">${cab('minha meta de leitura')}${metaLeitura()}<label class="campo">quantos livros quero ler no ano<input type="number" min="1" max="500" id="metaLivros" data-meta="metaLivros" value="${S.metaLivros}"></label></section>
+ <section class="c lilas">${cab('guardar um livro')}<form class="form" data-f="livros"><input id="lv-t" name="t" placeholder="título" required><input id="lv-a" name="autor" placeholder="autoria (opcional)"><select id="lv-s" name="s" aria-label="situação"><option>quero ler</option><option>lendo</option><option>lido</option></select><button>guardar</button></form></section>
+ ${grupo('lendo','lendo','limao','nenhum livro aberto agora.')}${grupo('quero ler','quero ler','azul','sua fila está livre.')}${grupo('lido','lidos','rosa','os lidos aparecem aqui, com estrelas.')}</div>`},
 dinheiro(){
  const tipos={entrada:'entrada',fixo:'gasto fixo',lazer:'lazer',inv:'investimento'},itens=S.lanc.filter(l=>l.mes===mesDin),inv=S.poupanca.filter(p=>(p.mes||p.data.slice(0,7))===mesDin);
  const caixas={};S.poupanca.forEach(p=>caixas[p.nome]=(caixas[p.nome]||0)+p.valor);
@@ -241,6 +252,9 @@ function blocoAgenda(){
  const item=x=>`<div class="linha"><span>${esc(x.t)}<br><small class="sub">${br(x.data)}${x.hora?', '+esc(x.hora):''}</small></span>${del('eventos',x.id)}</div>`;
  const doDia=S.eventos.filter(x=>x.data===agDia).sort(ordem),prox=S.eventos.filter(x=>x.data>=hoje&&x.data!==agDia).sort(ordem).slice(0,4);
  return `<section class="c m azul"><div class="cab"><button class="leve" data-a="agmes" data-v="-1" aria-label="mês anterior">‹</button><h2>${nomeMes(agMes)}</h2><button class="leve" data-a="agmes" data-v="1" aria-label="próximo mês">›</button></div><div class="mes">${g}</div><h3 style="margin-top:16px">${agDia===hoje?'hoje':br(agDia)}</h3>${doDia.map(item).join('')||vz('dia livre.')}<form class="form" data-f="eventos"><input id="ev-t" name="t" placeholder="compromisso" required><input id="ev-h" name="hora" type="time" aria-label="horário (opcional)"><button>anotar no dia</button></form>${prox.length?'<h3 style="margin-top:16px">próximos</h3>'+prox.map(item).join(''):''}</section>`}
+const anoHoje=hoje.slice(0,4);
+const lidosAno=()=>S.livros.filter(x=>x.s==='lido'&&(x.lidoEm||'').startsWith(anoHoje)).length;
+const metaLeitura=()=>`<p class="num">${lidosAno()}/${S.metaLivros}</p><div class="barra" aria-hidden="true"><i style="width:${Math.min(100,lidosAno()/S.metaLivros*100)}%"></i></div>${vz('livros lidos em '+anoHoje)}`;
 function graficoPeso(P){
  if(!P.length)return vz('lance quando quiser. o gráfico aparece aqui, pelas datas.');
  const t=d=>new Date(d+'T12:00').getTime(),k=P.map(p=>p.kg),min=Math.min(...k)-1,max=Math.max(...k)+1,t0=t(P[0].data),dt=t(P[P.length-1].data)-t0;
@@ -270,11 +284,12 @@ document.addEventListener('click',e=>{
  if(a==='backup'){backup();return}
  if(a==='aba'){aba=v;diaSel=hoje;armado=editando=fotoNova='';desenhar();scrollTo(0,0);return}
  if(a==='meta')mudarDia(diaSel=aba==='cuidado'?diaSel:hoje,r=>r[v]=!r[v]);
- if(a==='agua')mudarDia(diaSel,r=>r.agua=Math.max(0,(r.agua||0)+ +v));
+ if(a==='agua')mudarDia(diaSel,r=>r.agua=Math.max(0,(r.agua||0)+ .25*v));
  if(a==='humor')mudarDia(diaSel,r=>r.humor=r.humor===v?'':v);
  if(a==='dia')diaSel=v;
  if(a==='mes')mesCal=moverMes(mesCal,+v);
  if(a==='agdia')agDia=v;
+ if(a==='estrela'){const[id,n]=v.split(':'),x=S.livros.find(x=>x.id===id);x.estrelas=x.estrelas===+n?0:+n;salvar()}
  if(a==='agmes'){agMes=moverMes(agMes,+v);agDia=agMes===hoje.slice(0,7)?hoje:agMes+'-01'}
  if(a==='mesd')mesDin=moverMes(mesDin,+v);
  if(a==='fsit')fSit=v;if(a==='fcat')fCat=v;
@@ -292,9 +307,11 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset,f=t.files&&t
  if(t.id==='visao'&&f){reduzir(f,1200,u=>{const antes=S.visao;S.visao=u;if(!salvar())S.visao=antes;desenhar()});return}
  if(t.id==='h-f'&&f){reduzir(f,500,u=>{fotoNova=u;$('#foto-nome').textContent='foto pronta para guardar.'});return}
  if(t.id==='restaurar'&&f){f.text().then(x=>{const n=JSON.parse(x);if(!n||typeof n.dias!=='object'||!Array.isArray(n.lanc))throw 0;S=juntar(n);salvar();recado='backup restaurado.';desenhar()}).catch(()=>aviso('esse arquivo não é um backup desta central.'));return}
- if(d.meta)S[d.meta]=Math.min(+t.max,Math.max(1,Math.round(+t.value)||1));
+ if(d.meta==='metaAgua')S.metaAgua=Math.min(6,Math.max(.25,Math.round((+t.value||2)*4)/4));
+ else if(d.meta)S[d.meta]=Math.min(+t.max,Math.max(1,Math.round(+t.value)||1));
  else if(d.status)S.pecas.find(p=>p.id===d.status).s=t.value;
  else if(d.mat)S.materiais.find(x=>x.id===d.mat).ok=t.checked;
+ else if(d.livro){const x=S.livros.find(x=>x.id===d.livro);x.s=t.value;x.lidoEm=t.value==='lido'?hoje:''}
  else if(d.gt)S.todosGerais.find(x=>x.id===d.gt).ok=t.checked;
  else if(d.todo)S.viagem.todos.find(x=>x.id===d.todo).ok=t.checked;
  else if(t.id==='apto-meta')S.apto.meta=Math.max(0,lerValor(t.value));
@@ -308,6 +325,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,k=f.d
  else if(k==='todos'){o.ok=false;S.viagem.todos.push(o)}
  else if(k==='orc'){o.v=lerValor(o.v);o.pago=false;S.viagem.orc.push(o)}
  else if(k==='eventos'){o.data=agDia;S.eventos.push(o)}
+ else if(k==='livros'){if(o.s==='lido')o.lidoEm=hoje;S.livros.push(o)}
  else if(k==='itens')S.apto.itens.push(o);
  else S[k].push(o);
  salvar();f.reset();desenhar()});
