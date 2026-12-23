@@ -138,7 +138,7 @@ const din=n=>dinT(n).replace('R$','<span class="rs">R$</span>');
 function lerValor(t){t=String(t).replace(/[^\d,.-]/g,'');if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');else if(/^-?\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'');return Number(t)||0}
 let aba='inicio',diaSel=hoje,mesCal=hoje.slice(0,7),mesDin=hoje<'2027'?'2027-01':hoje.slice(0,7),recado='',armado='',editando='',fSit='todas',fCat='todas',agDia=hoje,agMes=hoje.slice(0,7);
 function aviso(t){recado=t;const a=$('#aviso');if(a)a.textContent=t}
-const ABAS=[['inicio','início'],['cuidado','autocuidado'],['hobbies','hobbies'],['livros','livros'],['dinheiro','dinheiro'],['viagens','viagens'],['apto','projeto apto']];
+const ABAS=[['inicio','início'],['cuidado','autocuidado'],['hobbies','hobbies'],['livros','livros'],['dinheiro','finanças'],['viagens','viagens'],['apto','projeto apto']];
 const reg=d=>S.dias[d]||{};
 const METAS=[['prot','alimentação e proteína'],['treino','treino'],['cardio','cardio'],['sono','sono'],['agua','água']];
 const feito=(d,k)=>k==='agua'?(reg(d).agua||0)>=S.metaAgua:!!reg(d)[k];
@@ -162,13 +162,20 @@ function seg(nome,n,de){return `<div class="meta"><div><span>${nome}</span><b>${
 const contar=k=>semana().filter(d=>feito(d,k)).length;
 const cab=(t,para)=>`<div class="cab"><h2>${t}</h2>${para?`<button class="ir" data-a="aba" data-v="${para}">abrir</button>`:''}</div>`;
 const invest=m=>S.poupanca.filter(p=>(p.mes||p.data.slice(0,7))===m).reduce((a,p)=>a+p.valor,0);
-const soma=(m,t)=>t==='inv'?invest(m):S.lanc.filter(l=>l.mes===m&&l.tipo===t).reduce((a,l)=>a+l.valor,0);
-const livre=m=>soma(m,'entrada')-soma(m,'fixo')-soma(m,'lazer')-soma(m,'inv');
-const CATS=[['fixo','gastos fixos','#4F78C4'],['lazer','lazer','#E4508A'],['inv','investimento','#A8860A']];
+const CAT_BASE=['gastos fixos','lazer','mercado','alimentação fora','transporte','saúde','casa','beleza','compras','estudos','assinaturas'];
+const catDe=l=>l.cat||(l.tipo==='fixo'?'gastos fixos':l.tipo==='lazer'?'lazer':'outros');
+const todasCats=()=>[...new Set([...CAT_BASE,...S.lanc.filter(l=>l.tipo!=='entrada').map(catDe)])];
+const soma=(m,t)=>t==='inv'?invest(m):S.lanc.filter(l=>l.mes===m&&(t==='entrada'?l.tipo==='entrada':l.tipo!=='entrada')).reduce((a,l)=>a+l.valor,0);
+const livre=m=>soma(m,'entrada')-soma(m,'saida')-soma(m,'inv');
+function porCategoria(m){const t={};S.lanc.filter(l=>l.mes===m&&l.tipo!=='entrada').forEach(l=>t[catDe(l)]=(t[catDe(l)]||0)+l.valor);return Object.entries(t).sort((a,b)=>b[1]-a[1])}
+function barrasCat(m,limite){
+ let l=porCategoria(m);if(limite&&l.length>limite)l=[...l.slice(0,limite),['demais categorias',l.slice(limite).reduce((a,x)=>a+x[1],0)]];
+ const inv=invest(m);if(inv>0)l.push(['investimento',inv]);
+ if(!l.length)return vz('as saídas do mês aparecem aqui, por categoria.');
+ const total=l.reduce((a,x)=>a+Math.max(0,x[1]),0)||1,max=Math.max(1,...l.map(x=>x[1]));
+ return l.map(([n,v])=>`<div class="meta"><div><span>${esc(n)}</span><b>${din(v)} <small class="sub">${Math.round(Math.max(0,v)/total*100)}%</small></b></div><div class="barra" aria-hidden="true"><i style="width:${Math.max(0,v)/max*100}%;background:${n==='investimento'?'#4F78C4':'#E4508A'}"></i></div></div>`).join('')}
 function anel(partes,total,centro,rotulo){let ac=0;const C=2*Math.PI*48;
  return `<svg viewBox="0 0 120 120" role="img" aria-label="${rotulo}"><circle cx="60" cy="60" r="48" fill="none" stroke="#EFE6E4" stroke-width="14"/>${total>0?partes.filter(p=>p[0]>0).map(([v,cor,n])=>{const L=v/total*C,o=ac;ac+=L;return `<circle cx="60" cy="60" r="48" fill="none" stroke="${cor}" stroke-width="14" stroke-dasharray="${Math.max(0,L-2)} ${C}" stroke-dashoffset="${-o}" transform="rotate(-90 60 60)"><title>${n}</title></circle>`}).join(''):''}<text x="60" y="66" text-anchor="middle" style="font:500 18px Outfit,sans-serif;fill:#33262F">${centro}</text></svg>`}
-function roscaDin(m){const vals=CATS.map(([k,n,c])=>[Math.max(0,soma(m,k)),c,n+': '+dinT(soma(m,k))]),usado=vals.reduce((a,v)=>a+v[0],0),ent=soma(m,'entrada'),base=Math.max(ent,usado);
- return `<div class="rosca">${anel(vals,base,ent>0?Math.round(usado/ent*100)+'%':'–','quanto das entradas já foi usado')}<div>${CATS.map(([k,n,c])=>`<div class="linha"><span><i style="display:inline-block;width:11px;height:11px;border-radius:4px;background:${c};margin-right:6px"></i>${n}</span><b>${din(soma(m,k))}</b></div>`).join('')}<div class="linha"><span>livre</span><b>${din(livre(m))}</b></div></div></div>`}
 const aptoTotal=()=>Object.values(S.apto.meses).reduce((a,v)=>a+v,0);
 const pct=()=>S.apto.meta>0?Math.max(0,Math.min(100,aptoTotal()/S.apto.meta*100)):0;
 const dias=d=>Math.round((new Date(d+'T12:00')-new Date(hoje+'T12:00'))/864e5);
@@ -181,7 +188,7 @@ inicio(){
  ${blocoTodos()}${blocoAgenda()}
  <section class="c m lilas">${cab('autocuidado na semana','cuidado')}${seg('treinos',Math.min(contar('treino'),S.metaTreino),S.metaTreino)}${seg('cardio',Math.min(contar('cardio'),S.metaCardio),S.metaCardio)}${seg('dias com dieta',contar('prot'),7)}${seg('dias com água',contar('agua'),7)}${seg('noites de sono',contar('sono'),7)}</section>
  <section class="c m">${cab('como você tem se sentido','cuidado')}<div class="semana">${s.map((d,i)=>`<div>${reg(d).humor&&HUMORES.includes(reg(d).humor)?cara(reg(d).humor)+'<span class="sr" hidden>'+esc(reg(d).humor)+'</span>':'<div class="vazio-cara"></div>'}${['seg','ter','qua','qui','sex','sáb','dom'][i]}</div>`).join('')}</div><h3 style="margin:22px 0 4px">hoje</h3>${vz(nivel(hoje)+' de 5 cuidados marcados'+(reg(hoje).humor?', se sentindo '+esc(reg(hoje).humor):''))}${seg('seu dia',nivel(hoje),5)}</section>
- <section class="c m limao">${cab('dinheiro','dinheiro')}${vz(nomeMes(mesDin))}${roscaDin(mesDin)}</section>
+ <section class="c m limao">${cab('finanças','dinheiro')}${vz(nomeMes(mesDin)+', sobra '+din(livre(mesDin)))}${barrasCat(mesDin,4)}</section>
  <section class="c m azul">${cab('próximo destino','viagens')}<p class="num">${v.destino?esc(v.destino):'para onde vamos?'}</p>${vz((v.data?br(v.data)+', ':'')+quando(v.data))}${seg('to-dos',ok,v.todos.length||0)}${vz('pago '+din(pago)+' de '+din(tot))}</section>
  <section class="c p rosa">${cab('hobbies','hobbies')}<p class="num">${S.pecas.length}</p>${vz(S.pecas.length===1?'ideia ou peça guardada':'ideias e peças guardadas')}${SIT.map(x=>`<div class="linha"><span>${x}</span><b>${S.pecas.filter(p=>p.s===x).length}</b></div>`).join('')}</section>
  <section class="c p">${cab('projeto apto','apto')}<div class="rosca">${anel([[pct(),'#F2619C','guardado']],100,Math.round(pct())+'%','progresso da reserva')}</div><p class="num">${din(aptoTotal())}</p>${vz(S.apto.meta?'de '+din(S.apto.meta):'defina sua meta na aba do projeto')}</section>
@@ -217,15 +224,15 @@ livros(){
  <section class="c lilas">${cab('guardar um livro')}<form class="form" data-f="livros"><input id="lv-t" name="t" placeholder="título" required><input id="lv-a" name="autor" placeholder="autoria (opcional)"><select id="lv-s" name="s" aria-label="situação"><option>quero ler</option><option>lendo</option><option>lido</option></select><button>guardar</button></form></section>
  ${grupo('lendo','lendo','limao','nenhum livro aberto agora.')}${grupo('quero ler','quero ler','azul','sua fila está livre.')}${grupo('lido','lidos','rosa','os lidos aparecem aqui, com estrelas.')}</div>`},
 dinheiro(){
- const tipos={entrada:'entrada',fixo:'gasto fixo',lazer:'lazer',inv:'investimento'},itens=S.lanc.filter(l=>l.mes===mesDin),inv=S.poupanca.filter(p=>(p.mes||p.data.slice(0,7))===mesDin);
+ const itens=S.lanc.filter(l=>l.mes===mesDin),inv=S.poupanca.filter(p=>(p.mes||p.data.slice(0,7))===mesDin);
  const caixas={};S.poupanca.forEach(p=>caixas[p.nome]=(caixas[p.nome]||0)+p.valor);
- return `<div class="topo"><h1>dinheiro</h1><p>olhar com calma já é se cuidar.</p></div><div class="grade">
+ return `<div class="topo"><h1>finanças</h1><p>olhar com calma já é se cuidar.</p></div><div class="grade">
  <section class="c"><div class="cab" style="margin:0"><button class="leve" data-a="mesd" data-v="-1" aria-label="mês anterior">‹</button><h2>${nomeMes(mesDin)}</h2><button class="leve" data-a="mesd" data-v="1" aria-label="próximo mês">›</button></div></section>
- ${[['entradas',soma(mesDin,'entrada'),'limao'],['gastos fixos',soma(mesDin,'fixo'),'azul'],['lazer',soma(mesDin,'lazer'),'rosa']].map(([n,v,c])=>`<section class="c p ${c}"><h3>${n}</h3><p class="num">${din(v)}</p></section>`).join('')}
- <section class="c m">${cab('para onde foi')}${roscaDin(mesDin)}</section>
+ ${[['entradas',soma(mesDin,'entrada'),'limao'],['saídas',soma(mesDin,'saida'),'rosa'],['sobra do mês',livre(mesDin),'azul']].map(([n,v,c])=>`<section class="c p ${c}"><h3>${n}</h3><p class="num">${din(v)}</p></section>`).join('')}
+ <section class="c m">${cab('novo lançamento')}<form class="form" data-f="lanc"><select name="tipo" id="l-tipo" aria-label="tipo"><option value="saida">saída</option><option value="entrada">entrada</option><option value="inv">investimento</option></select><select name="cat" id="l-cat" class="so-saida" aria-label="categoria">${todasCats().map(c=>`<option>${esc(c)}</option>`).join('')}</select><input id="l-nova" name="nova" class="so-saida" placeholder="outra? escreva"><input id="l-t" name="t" placeholder="descrição" required><input id="l-v" name="valor" inputmode="decimal" placeholder="valor" required><button>anotar</button></form>${itens.map(l=>`<div class="linha"><span>${esc(l.t)}<br><small class="sub">${l.tipo==='entrada'?'entrada':esc(catDe(l))}</small></span><b>${din(l.valor)}</b>${del('lanc',l.id)}</div>`).join('')}${inv.map(p=>`<div class="linha"><span>${esc(p.nome)}<br><small class="sub">investimento</small></span><b>${din(p.valor)}</b>${del('poupanca',p.id)}</div>`).join('')}</section>
+ <section class="c m">${cab('para onde foi')}${barrasCat(mesDin)}</section>
  <section class="c m">${cab('últimos 6 meses')}${graficoMeses()}</section>
- <section class="c m">${cab('lançamentos')}<form class="form" data-f="lanc"><select name="tipo" id="l-tipo" aria-label="tipo">${Object.entries(tipos).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><input id="l-t" name="t" placeholder="descrição ou caixinha" required><input id="l-v" name="valor" inputmode="decimal" placeholder="valor" required><button>anotar</button></form>${itens.map(l=>`<div class="linha"><span>${esc(l.t)}<br><small class="sub">${tipos[l.tipo]||''}</small></span><b>${din(l.valor)}</b>${del('lanc',l.id)}</div>`).join('')}${inv.map(p=>`<div class="linha"><span>${esc(p.nome)}<br><small class="sub">investimento</small></span><b>${din(p.valor)}</b>${del('poupanca',p.id)}</div>`).join('')}</section>
- <section class="c m lilas">${cab('economias e investimentos')}<p class="num">${din(S.poupanca.reduce((a,p)=>a+p.valor,0))}</p>${Object.entries(caixas).map(([n,v])=>`<div class="linha"><span>${esc(n)}</span><b>${din(v)}</b></div>`).join('')||vz('lance um investimento para começar. para retirar, use valor negativo.')}</section></div>`},
+ <section class="c m lilas">${cab('economias e investimentos')}<p class="num">${din(S.poupanca.reduce((a,p)=>a+p.valor,0))}</p>${Object.entries(caixas).map(([n,v])=>`<div class="linha"><span>${esc(n)}</span><b>${din(v)}</b></div>`).join('')||vz('lance um investimento para começar. a descrição vira o nome da caixinha. para retirar, use valor negativo.')}</section></div>`},
 viagens(){
  const v=S.viagem,tot=v.orc.reduce((a,x)=>a+x.v,0),pago=v.orc.filter(x=>x.pago).reduce((a,x)=>a+x.v,0);
  return `<div class="topo"><h1>viagens</h1><p>ter algo para esperar também é conforto.</p></div><div class="grade">
@@ -261,9 +268,12 @@ function graficoPeso(P){
  const x=p=>dt?50+(t(p.data)-t0)/dt*520:310,y=p=>150-(p.kg-min)/(max-min)*125,f=n=>String(Math.round(n*10)/10).replace('.',',');
  return `<svg class="graf" viewBox="0 0 610 180" role="img" aria-label="evolução do peso">${[min,(min+max)/2,max].map(v=>{const Y=150-(v-min)/(max-min)*125;return `<line x1="42" x2="590" y1="${Y}" y2="${Y}" stroke="#33262f1a"/><text x="4" y="${Y+4}">${f(v)}</text>`}).join('')}<polyline fill="none" stroke="#8A4FB0" stroke-width="2" points="${P.map(p=>x(p)+','+y(p)).join(' ')}"/>${P.map(p=>`<circle cx="${x(p)}" cy="${y(p)}" r="5" fill="#8A4FB0" stroke="#fff" stroke-width="2"><title>${br(p.data)}: ${f(p.kg)} kg</title></circle>`).join('')}<text x="50" y="173">${br(P[0].data)}</text>${dt?`<text x="570" y="173" text-anchor="end">${br(P[P.length-1].data)}</text>`:''}</svg>`}
 function graficoMeses(){
- const ms=[-5,-4,-3,-2,-1,0].map(n=>moverMes(mesDin,n)),v=ms.map(m=>CATS.map(([k])=>Math.max(0,soma(m,k)))),max=Math.max(1,...v.map(a=>a[0]+a[1]+a[2]));
- const b=ms.map((m,i)=>{let base=145;return CATS.map(([,n,c],j)=>{const h=v[i][j]/max*130;if(!h)return '';base-=h;return `<rect x="${16+i*50}" y="${base}" width="28" height="${Math.max(1,h-2)}" rx="3" fill="${c}"><title>${nomeMes(m)}, ${n}: ${dinT(v[i][j])}</title></rect>`}).join('')+`<text x="${30+i*50}" y="164" text-anchor="middle">${MESES[+m.slice(5)-1].slice(0,3)}</text>`}).join('');
- return `<svg class="graf" viewBox="0 0 310 170" role="img" aria-label="fixos, lazer e investimento por mês">${b}</svg><div class="legenda">${CATS.map(([,n,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join('')}</div><details id="tab-din"><summary>ver em números</summary><table><tr><th>mês</th>${CATS.map(c=>`<th>${c[1]}</th>`).join('')}</tr>${ms.map((m,i)=>`<tr><td>${MESES[+m.slice(5)-1].slice(0,3)}</td>${v[i].map(n=>`<td>${din(n)}</td>`).join('')}</tr>`).join('')}</table></details>`}
+ const ms=[-5,-4,-3,-2,-1,0].map(n=>moverMes(mesDin,n)),SER=[['saida','saídas','#E4508A'],['inv','investimento','#4F78C4']];
+ const v=ms.map(m=>SER.map(([k])=>Math.max(0,soma(m,k)))),max=Math.max(1,...v.map(a=>a[0]+a[1]));
+ const b=ms.map((m,i)=>{let base=145;return SER.map(([,n,c],j)=>{const h=v[i][j]/max*130;if(!h)return '';base-=h;return `<rect x="${16+i*50}" y="${base}" width="28" height="${Math.max(1,h-2)}" rx="3" fill="${c}"><title>${nomeMes(m)}, ${n}: ${dinT(v[i][j])}</title></rect>`}).join('')+`<text x="${30+i*50}" y="164" text-anchor="middle">${MESES[+m.slice(5)-1].slice(0,3)}</text>`}).join('');
+ const cats=[...new Set(ms.flatMap(m=>porCategoria(m).map(x=>x[0])))];
+ const linha=(n,f)=>`<tr><td>${esc(n)}</td>${ms.map(m=>`<td>${din(f(m))}</td>`).join('')}</tr>`;
+ return `<svg class="graf" viewBox="0 0 310 170" role="img" aria-label="saídas e investimento por mês">${b}</svg><div class="legenda">${SER.map(([,n,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join('')}</div><details id="tab-din"><summary>ver por categoria</summary><div style="overflow-x:auto"><table><tr><th>categoria</th>${ms.map(m=>`<th>${MESES[+m.slice(5)-1].slice(0,3)}</th>`).join('')}</tr>${cats.map(c=>linha(c,m=>(porCategoria(m).find(x=>x[0]===c)||[0,0])[1])).join('')}${linha('investimento',m=>invest(m))}</table></div></details>`}
 function desenhar(){
  const foco=document.activeElement&&document.activeElement.id,y=scrollY,abertos=[...document.querySelectorAll('details[open]')].map(d=>d.id);
  $('#nav').innerHTML=ABAS.map(([k,n])=>`<button data-a="aba" data-v="${k}" ${k===aba?'aria-current="page"':''}>${n}</button>`).join('');
@@ -318,10 +328,11 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset,f=t.files&&t
  else if(d.apto)S.apto.meses[d.apto]=lerValor(t.value);
  else if(!d.viagem)return;
  salvar();setTimeout(desenhar,0)});
+document.addEventListener('change',e=>{if(e.target.id==='l-tipo')document.querySelectorAll('.so-saida').forEach(x=>x.hidden=e.target.value!=='saida')});
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,k=f.dataset.f,o=Object.fromEntries(new FormData(f));o.id=uid();recado='';
  if(k==='pecas'){o.cat=o.cat.trim().toLowerCase()||'cerâmica fria';const velho=S.pecas.find(p=>p.id===editando);if(fotoNova)o.foto=fotoNova;const antes=JSON.stringify(S.pecas);if(velho)Object.assign(velho,o,{id:velho.id});else S.pecas.unshift(o);if(!salvar()){S.pecas=JSON.parse(antes);return}editando=fotoNova='';fSit=fCat='todas';f.reset();desenhar();return}
  if(k==='pesos'){o.kg=Number(o.kg.replace(',','.'));if(!(o.kg>=20&&o.kg<=400)){aviso('confira o valor digitado.');return}S.pesos=S.pesos.filter(p=>p.data!==o.data);S.pesos.push(o)}
- else if(k==='lanc'){const v=lerValor(o.valor);if(o.tipo==='inv')S.poupanca.push({id:o.id,nome:o.t.trim(),valor:v,data:hoje,mes:mesDin});else S.lanc.push({id:o.id,t:o.t,tipo:o.tipo,valor:v,mes:mesDin})}
+ else if(k==='lanc'){const v=lerValor(o.valor);if(o.tipo==='inv')S.poupanca.push({id:o.id,nome:o.t.trim(),valor:v,data:hoje,mes:mesDin});else S.lanc.push({id:o.id,t:o.t,tipo:o.tipo,cat:o.tipo==='saida'?(o.nova.trim().toLowerCase()||o.cat):'',valor:v,mes:mesDin})}
  else if(k==='todos'){o.ok=false;S.viagem.todos.push(o)}
  else if(k==='orc'){o.v=lerValor(o.v);o.pago=false;S.viagem.orc.push(o)}
  else if(k==='eventos'){o.data=agDia;S.eventos.push(o)}
